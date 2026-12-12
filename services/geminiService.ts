@@ -1,71 +1,45 @@
-import { GoogleGenAI, Type } from "@google/genai";
-import { Difficulty, Quest } from "../types";
+import { Difficulty, type Quest } from '../types';
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+type Turn = {role: string; parts: {text: string}[]};
 
-// System instruction for the "Therapist/Coach" persona
-const COACH_SYSTEM_INSTRUCTION = `
-You are "BraveStep Coach", a compassionate, encouraging, and scientifically grounded CBT (Cognitive Behavioral Therapy) assistant. 
-Your goal is to help users with social anxiety.
-- Be brief, warm, and gamified in your tone.
-- Validate their feelings but encourage "bravery" (exposure).
-- If a user fails a quest, frame it as a learning opportunity, not a failure.
-- If a user succeeds, celebrate it enthusiastically.
-`;
+async function request(body: object) {
+  const response = await fetch('/api/coach', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15000),
+    redirect: 'error',
+  });
+  if (!response.ok) throw new Error('Coach unavailable');
+  return response.json();
+}
 
-export const generateCustomQuest = async (currentLevel: number): Promise<Partial<Quest>> => {
+export async function generateCustomQuest(currentLevel: number): Promise<Partial<Quest>> {
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: `Generate a single social exposure therapy quest for a user at level ${currentLevel}. 
-      The quest should be a small, achievable real-world task.`,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            title: { type: Type.STRING, description: "A catchy, short title for the quest" },
-            description: { type: Type.STRING, description: "The specific instruction of what to do." },
-            difficulty: { type: Type.STRING, enum: ["Easy", "Medium", "Hard", "Heroic"] },
-            xp: { type: Type.INTEGER, description: "XP reward between 10 and 100" },
-            category: { type: Type.STRING, enum: ["interaction", "observation", "performance"] }
-          },
-          required: ["title", "description", "difficulty", "xp", "category"]
-        }
-      }
-    });
-
-    if (response.text) {
-      return JSON.parse(response.text);
-    }
-    throw new Error("No data returned");
-  } catch (error) {
-    console.error("Error generating quest:", error);
-    // Fallback quest if API fails
+    const { quest } = await request({ task: 'quest', level: currentLevel });
+    if (!quest?.title) throw new Error('No quest');
+    return quest;
+  } catch {
     return {
-      title: "Smile at a Stranger",
-      description: "Make brief eye contact and smile at one person you don't know today.",
+      title: 'Say hello',
+      description: 'Greet someone you know when you feel ready.',
       difficulty: Difficulty.EASY,
       xp: 20,
-      category: 'interaction'
+      category: 'interaction',
     };
   }
-};
+}
 
-export const getCoachAdvice = async (userMessage: string, history: {role: string, parts: {text: string}[]}[]): Promise<string> => {
+export async function getCoachAdvice(userMessage: string, history: Turn[]): Promise<string> {
   try {
-    const chat = ai.chats.create({
-      model: "gemini-2.5-flash",
-      config: {
-        systemInstruction: COACH_SYSTEM_INSTRUCTION,
-      },
-      history: history
+    const { text } = await request({
+      task: 'chat',
+      message: userMessage,
+      history: history.slice(-8).map(t => ({role: t.role, text: t.parts[0]?.text.slice(0,1200)})),
     });
-
-    const response = await chat.sendMessage({ message: userMessage });
-    return response.text || "I'm here to listen. How did that make you feel?";
-  } catch (error) {
-    console.error("Error getting advice:", error);
-    return "I'm having trouble connecting right now, but remember: breathing is your anchor.";
+    if (typeof text === 'string' && text.trim()) return text;
+  } catch {
+    // Static previews and native builds have no local coach service.
   }
-};
+  return 'The online coach is offline. You can still use the built-in quests and breathing timer.';
+}

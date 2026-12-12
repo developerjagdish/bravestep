@@ -1,20 +1,24 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# BraveStep
 
-# Run and deploy your AI Studio app
+A React and Capacitor prototype with short social challenges, a breathing timer, experience points and a progress view. The built-in activities work without an AI account.
 
-This contains everything you need to run your app locally.
+## Try a quest
 
-View your app in AI Studio: https://ai.studio/apps/drive/1b5DuOX8dz8e669yWu9twBk-fBRGKw1xL
+Use Node.js 22. From the project folder run the following commands.
 
-## Run Locally
+```sh
+npm ci --legacy-peer-deps
+npm run dev
+```
 
-**Prerequisites:**  Node.js
+Open the local URL. Choose a quest, mark it complete and check the updated XP and quest history. Open the breathing exercise to try the timer.
 
+## Optional local coach
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+To enable the development coach, add a server-only `GEMINI_API_KEY` in the local environment or an ignored `.env.local` and restart Vite. Set `GEMINI_MODEL` to override the model. Requests send the message and up to eight recent turns to Gemini. Avoid entering private information.
+
+The development handler accepts local same-origin requests only. The browser and Android bundles have no Gemini key. Static previews and Android builds use fallback activities unless an authenticated backend is deployed at the same-origin coach route. The prototype does not provide medical care.
+
+## Check the handler
+
+Run `node --test tests/coach.test.mjs` to exercise input checks, missing configuration and chat with a simulated model. Run `npm run build` for the static web bundle.
